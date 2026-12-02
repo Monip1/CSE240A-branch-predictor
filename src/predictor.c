@@ -42,6 +42,16 @@ uint8_t *gshare_bht; //strictly speaking we only use 2 bits per entry (relevant 
 uint32_t gshare_ghr = 0;
 uint32_t gshare_mask = 0;
 
+//tournament predictor data structures
+uint8_t counter;
+
+// the history indexed by the 
+// the second thing indexed by the pattern found in the history
+uint8_t *local_bht; //local branch history table
+uint8_t *local_predTab; //local prediction table
+uint32_t local_hr = 0;
+uint32_t local_mask = 0;
+
 //------------------------------------//
 //        Predictor Functions         //
 //------------------------------------//
@@ -55,9 +65,16 @@ init_predictor()
   //TODO: Initialize Branch Predictor Data Structures
   //
   gshare_bht = (uint8_t *)malloc((1 << ghistoryBits) * sizeof(uint8_t));
-  gshare_mask = (1 << ghistoryBits) - 1;
+  gshare_mask = (1 << ghistoryBits) - 1; // initialize ghistoryBits amount of bits to all 1
   for (int i = 0; i < (1 << ghistoryBits); ++i) {
     gshare_bht[i] = WN; 
+  }
+
+//setup the local predictor similarly to the global
+  local_bht = (uint8_t *)malloc((1 << lhistoryBits) * sizeof(uint8_t));
+  local_predTab = (uint8_t *)malloc((1 << lhistoryBits) * sizeof(uint8_t));
+  for (int i = 0; i < (1 << lhistoryBits); ++i) {
+    local_bht[i] = WN; 
   }
 }
 
@@ -78,10 +95,21 @@ make_prediction(uint32_t pc)
       return TAKEN;
     case GSHARE:
       {
-        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask;
+        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask; 
         return gshare_bht[gshare_index] >= WT ? TAKEN : NOTTAKEN;
       }
     case TOURNAMENT:
+      {
+        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask; 
+        uint8_t gsharePrediction = gshare_bht[gshare_index] >= WT ? TAKEN : NOTTAKEN;
+
+        // take pc and mask it and use that to index history, 
+        // and use that to index counter table to make prediction
+        uint32_t local_history_index = local_hr & ((1 << lhistoryBits) - 1); // mask off lhistoryBits of lsbs
+        uint8_t localPrediction = local_bht[local_history_index] >= WT ? TAKEN : NOTTAKEN;
+
+        return 0;
+      }
     case CUSTOM:
     default:
       break;
@@ -124,6 +152,44 @@ train_predictor(uint32_t pc, uint8_t outcome)
       }
       break;
     case TOURNAMENT:
+      {
+        // train predictor #1: GSHARE
+        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask;
+        if (outcome == TAKEN) {
+          if (gshare_bht[gshare_index] < ST) {
+            gshare_bht[gshare_index]++;
+            if(gshare_bht[gshare_index] == WT)
+              gshare_bht[gshare_index] = ST;
+          }
+        } else {
+          if (gshare_bht[gshare_index] > SN) {
+            gshare_bht[gshare_index]--;
+            if(gshare_bht[gshare_index] == WN)
+              gshare_bht[gshare_index] = SN;
+          }
+        }
+        gshare_ghr = ((gshare_ghr << 1) | outcome) & gshare_mask;
+
+        // Train predictor #2: Local
+          uint32_t local_history_index = local_hr & ((1 << lhistoryBits) - 1); // mask off lhistoryBits of lsbs
+          if (outcome == TAKEN) {
+          if (gshare_bht[gshare_index] < ST) {
+            gshare_bht[gshare_index]++;
+            if(gshare_bht[gshare_index] == WT)
+              gshare_bht[gshare_index] = ST;
+          }
+        } else {
+          if (gshare_bht[gshare_index] > SN) {
+            gshare_bht[gshare_index]--;
+            if(gshare_bht[gshare_index] == WN)
+              gshare_bht[gshare_index] = SN;
+          }
+        }
+        gshare_ghr = ((gshare_ghr << 1) | outcome) & gshare_mask;
+
+
+      }
+        
     case CUSTOM:
     default:
       break;
