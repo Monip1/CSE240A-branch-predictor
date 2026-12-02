@@ -49,8 +49,9 @@ uint8_t counter;
 // the second thing indexed by the pattern found in the history
 uint8_t *local_bht; //local branch history table
 uint8_t *local_predTab; //local prediction table
-uint32_t local_hr = 0;
+uint32_t global_hr = 0;
 uint32_t local_mask = 0;
+uint32_t global_mask = 0;
 
 //------------------------------------//
 //        Predictor Functions         //
@@ -74,8 +75,13 @@ init_predictor()
   local_bht = (uint8_t *)malloc((1 << lhistoryBits) * sizeof(uint8_t));
   local_predTab = (uint8_t *)malloc((1 << lhistoryBits) * sizeof(uint8_t));
   for (int i = 0; i < (1 << lhistoryBits); ++i) {
-    local_bht[i] = WN; 
+    local_predTab[i] = WN; 
+    local_bht[i] = 0;
   }
+  local_mask = (1 << lhistoryBits) - 1;
+
+  global_hr = 0;
+  global_mask = (1 << ghistoryBits) - 1;
 }
 
 // Make a prediction for conditional branch instruction at PC 'pc'
