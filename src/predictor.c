@@ -11,9 +11,9 @@
 //
 // TODO:Student Information
 //
-const char *studentName = "NAME";
-const char *studentID   = "PID";
-const char *email       = "EMAIL";
+const char *studentName = "Elena and Yuehua";
+const char *studentID   = "A16798221 and A18061945";
+const char *email       = "etomson@ucsd.edu and yux070@ucsd.edu";
 
 //------------------------------------//
 //      Predictor Configuration       //

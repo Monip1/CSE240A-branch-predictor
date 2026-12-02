@@ -1,5 +1,16 @@
 # CSE240A Branch Predictor Project
 
+To run docker:  
+ sudo docker run --rm -it -v .:/root prodromou87/ucsd_cse240a
+
+
+
+
+
+
+
+
+
 ## Table of Contents
   * [Introduction](#introduction)
   * [Code Integrity](#code-integrity)
