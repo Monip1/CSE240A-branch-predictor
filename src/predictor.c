@@ -37,6 +37,10 @@ int verbose;
 //TODO: Add your own Branch Predictor data structures here
 //
 
+//gshare predictor data structures
+uint8_t *gshare_bht; //strictly speaking we only use 2 bits per entry (relevant for calculation)
+uint32_t gshare_ghr = 0;
+uint32_t gshare_mask = 0;
 
 //------------------------------------//
 //        Predictor Functions         //
@@ -50,6 +54,11 @@ init_predictor()
   //
   //TODO: Initialize Branch Predictor Data Structures
   //
+  gshare_bht = (uint8_t *)malloc((1 << ghistoryBits) * sizeof(uint8_t));
+  gshare_mask = (1 << ghistoryBits) - 1;
+  for (int i = 0; i < (1 << ghistoryBits); ++i) {
+    gshare_bht[i] = WN; 
+  }
 }
 
 // Make a prediction for conditional branch instruction at PC 'pc'
@@ -68,6 +77,10 @@ make_prediction(uint32_t pc)
     case STATIC:
       return TAKEN;
     case GSHARE:
+      {
+        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask;
+        return gshare_bht[gshare_index] >= WT ? TAKEN : NOTTAKEN;
+      }
     case TOURNAMENT:
     case CUSTOM:
     default:
@@ -88,4 +101,31 @@ train_predictor(uint32_t pc, uint8_t outcome)
   //
   //TODO: Implement Predictor training
   //
+  switch (bpType) {
+    case STATIC:
+      break;
+    case GSHARE:
+      {
+        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask;
+        if (outcome == TAKEN) {
+          if (gshare_bht[gshare_index] < ST) {
+            gshare_bht[gshare_index]++;
+            if(gshare_bht[gshare_index] == WT)
+              gshare_bht[gshare_index] = ST;
+          }
+        } else {
+          if (gshare_bht[gshare_index] > SN) {
+            gshare_bht[gshare_index]--;
+            if(gshare_bht[gshare_index] == WN)
+              gshare_bht[gshare_index] = SN;
+          }
+        }
+        gshare_ghr = ((gshare_ghr << 1) | outcome) & gshare_mask;
+      }
+      break;
+    case TOURNAMENT:
+    case CUSTOM:
+    default:
+      break;
+  }
 }
