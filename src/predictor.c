@@ -73,7 +73,7 @@ uint32_t perceptron_history = 0; // history register
 uint32_t perceptron_history_mask = 0; 
 uint32_t perceptron_pc_mask = 0; 
 int sum = 0;
-int perceptron_threshold = 10; // threshold for training (see paper ???)
+int perceptron_threshold = 10; // threshold for training (see paper ???) jk 
 
 //------------------------------------//
 //        Predictor Functions         //
@@ -107,7 +107,7 @@ init_predictor()
   for(int i = 0; i<(1 << 16); ++i){
     perceptron_table[i] = 0x88; //initialize all values to '0''
   }
-  perceptron_history_mask = (1 << 31); //instead of masking off bits, we just set the 31st bit to 1 for the bias term
+  perceptron_history_mask = (1 << 31); //instead of masking off bits, we just set the 3st bit to 1 for the bias term
   perceptron_pc_mask = (1 << 9) - 1;
   perceptron_history = 0;
 
@@ -277,25 +277,37 @@ train_predictor(uint32_t pc, uint8_t outcome)
           for(int i = 0; i < 16; ++i){
             //updating in pairs...
             uint8_t *weight_addr = &perceptron_table[perceptron_index + i];
-            uint8_t weight = 0;
+            uint8_t weight = *weight_addr;
             //first half
             int history_bit = (perceptron_history >> 2*i) & 1;
             if (history_bit == outcome && ((*weight_addr) & 0x0F) < 15){
-              weight = ((*weight_addr) & 0x0F) + 1;
+              weight &= 0xF0; 
+              weight += ((*weight_addr) & 0x0F) + 1;
+              // printf("incrementing first weight\n");
             }
             else if (history_bit != outcome && ((*weight_addr) & 0x0F) > 1){
-              weight = ((*weight_addr) & 0x0F) - 1;
+              weight &= 0xF0; 
+              weight += ((*weight_addr) & 0x0F) - 1;
+              // printf("decrementing first weight\n");
             }
             //second half
             history_bit = (perceptron_history >> (2*i + 1)) & 1;
             if (history_bit == outcome && ((*weight_addr) >> 4) < 15){
+              weight &= 0x0F; 
               weight += (((*weight_addr) >> 4) + 1) << 4;
+              // printf("incrementing second weight\n");
             }
             else if (history_bit != outcome && ((*weight_addr) >> 4) > 1){
+              weight &= 0x0F; 
               weight += (((*weight_addr) >> 4) - 1) << 4;
+              // printf("decrementing second weight\n");
             }
             //update the weight
-            // printf("previous weight: %d, new weight: %d\n", *weight_addr, weight);
+            // printf("previous weight: %d, new weight:  %d\n", *weight_addr, weight);
+            if(abs(weight - *weight_addr) != 0 && abs(weight - *weight_addr) != 1
+              && abs(weight - *weight_addr) != 15 && abs(weight - *weight_addr) != 16 && abs(weight - *weight_addr) != 17){
+              printf("previous weight: %d, new weight:  %d\n", *weight_addr, weight);
+            }
             *weight_addr = weight;
           }
         }
