@@ -16,6 +16,6 @@ for trace in ../traces/*; do
                 rate=$(grep Misprediction "tests/$file-${type[$i]}.txt")
                 rate=${rate#*:}
                 # rates=$(cat "$rates" "$rate")
-                echo ${rate} ${type[$i]}
+                echo ${rate} ${type[$i]} "for" $file
         done
 done
