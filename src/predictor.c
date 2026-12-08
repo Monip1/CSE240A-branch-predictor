@@ -73,7 +73,7 @@ uint32_t perceptron_history = 0; // history register
 uint32_t perceptron_history_mask = 0; 
 uint32_t perceptron_pc_mask = 0; 
 int sum = 0;
-int perceptron_threshold = 10; // threshold for training (see paper ???) jk 
+int perceptron_threshold = 25; // threshold for training (see paper ???) jk 
 
 //------------------------------------//
 //        Predictor Functions         //
@@ -103,8 +103,8 @@ init_predictor()
   local_mask = (1 << lhistoryBits) - 1;
 
   //setup the perceptron predictor
-  perceptron_table = (uint8_t *)malloc((1 << 16) * sizeof(uint8_t)); // 2^16 perceptrons, each with 32 values (31 history + 1 bias)
-  for(int i = 0; i<(1 << 16); ++i){
+  perceptron_table = (uint8_t *)malloc((1 << 13) * sizeof(uint8_t));
+  for(int i = 0; i<(1 << 13); ++i){
     perceptron_table[i] = 0x88; //initialize all values to '0''
   }
   perceptron_history_mask = (1 << 31); //instead of masking off bits, we just set the 3st bit to 1 for the bias term
