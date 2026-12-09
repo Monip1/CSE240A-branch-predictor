@@ -3,7 +3,7 @@
 static=--static
 gshare=--gshare:13
 tournament=--tournament:9:10:10
-custom=--custom
+custom=--custom:20
 type=(${static} ${gshare} ${tournament} ${custom})
 
 for trace in ../traces/*; do

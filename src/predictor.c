@@ -110,7 +110,7 @@ init_predictor()
   perceptron_history_mask = (1 << 31); //instead of masking off bits, we just set the 3st bit to 1 for the bias term
   perceptron_pc_mask = (1 << 9) - 1;
   perceptron_history = 0;
-
+  perceptron_threshold = ghistoryBits;
 }
 
 // Make a prediction for conditional branch instruction at PC 'pc'
