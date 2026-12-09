@@ -7,8 +7,8 @@ custom=--custom:20
 type=(${static} ${gshare} ${tournament} ${custom})
 
 for trace in ../traces/*; do
-   # echo $trace
-   rates=""
+        # echo $trace
+        rates=""
         for i in {0..3}; do
                 #echo ${type[$i]}
                 file=${trace##*/}
