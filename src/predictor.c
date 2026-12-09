@@ -73,7 +73,8 @@ uint32_t perceptron_history = 0; // history register
 uint32_t perceptron_history_mask = 0; 
 uint32_t perceptron_pc_mask = 0; 
 int sum = 0;
-int perceptron_threshold = 25; // threshold for training (see paper ???) jk 
+int perceptron_threshold = 18; // threshold for training (see paper ???) jk 
+int size = 12;
 
 //------------------------------------//
 //        Predictor Functions         //
@@ -102,13 +103,14 @@ init_predictor()
   }
   local_mask = (1 << lhistoryBits) - 1;
 
+
   //setup the perceptron predictor
-  perceptron_table = (uint8_t *)malloc((1 << 13) * sizeof(uint8_t));
-  for(int i = 0; i<(1 << 13); ++i){
+  perceptron_table = (uint8_t *)malloc((1 << size) * sizeof(uint8_t));
+  for(int i = 0; i<(1 << size); ++i){
     perceptron_table[i] = 0x88; //initialize all values to '0''
   }
   perceptron_history_mask = (1 << 31); //instead of masking off bits, we just set the 3st bit to 1 for the bias term
-  perceptron_pc_mask = (1 << 9) - 1;
+  perceptron_pc_mask = (1 << (size-4)) - 1;
   perceptron_history = 0;
 
 }
@@ -137,7 +139,7 @@ make_prediction(uint32_t pc)
       {
 
         // do global share prediction
-        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask; 
+        uint32_t gshare_index = gshare_ghr & gshare_mask; 
         gsharePrediction = gshare_bht[gshare_index] >= WT ? TAKEN : NOTTAKEN;
 
         //do local prediction
@@ -176,7 +178,19 @@ make_prediction(uint32_t pc)
           sum += (history_bit ? weight : -weight);
         }
         // printf("sum: %d\n", sum);
-        return sum >= 0 ? TAKEN : NOTTAKEN;
+        gsharePrediction = sum >= 0 ? TAKEN : NOTTAKEN;
+
+
+        uint32_t local_pht_index = pc & ((1 << pcIndexBits) - 1); // mask off pcIndexyBits of pc
+        uint32_t local_bht_index = local_pht[local_pht_index];
+        localPrediction = local_bht[local_bht_index] >= WT ? TAKEN : NOTTAKEN;
+
+        if(branchDecider <= WG){ // if weak or strong global, do gshare
+          return gsharePrediction;
+        }
+        else{
+          return localPrediction;
+        }
       }
     default:
       break;
@@ -217,7 +231,7 @@ train_predictor(uint32_t pc, uint8_t outcome)
     case TOURNAMENT:
       {
         // train predictor #1: GSHARE
-        uint32_t gshare_index = (gshare_ghr ^ pc) & gshare_mask;
+        uint32_t gshare_index = gshare_ghr & gshare_mask;
         if (outcome == TAKEN) {
           if (gshare_bht[gshare_index] < ST) {
             gshare_bht[gshare_index]++;
@@ -268,6 +282,7 @@ train_predictor(uint32_t pc, uint8_t outcome)
         
     case CUSTOM:
       {
+        
         //train the perceptron predictor
         uint32_t perceptron_index = (pc & perceptron_pc_mask) << 4;
         int prediction = sum >= 0 ? TAKEN : NOTTAKEN;
@@ -306,13 +321,37 @@ train_predictor(uint32_t pc, uint8_t outcome)
             // printf("previous weight: %d, new weight:  %d\n", *weight_addr, weight);
             if(abs(weight - *weight_addr) != 0 && abs(weight - *weight_addr) != 1
               && abs(weight - *weight_addr) != 15 && abs(weight - *weight_addr) != 16 && abs(weight - *weight_addr) != 17){
-              printf("previous weight: %d, new weight:  %d\n", *weight_addr, weight);
+              // printf("previous weight: %d, new weight:  %d\n", *weight_addr, weight);
             }
             *weight_addr = weight;
           }
         }
         
         perceptron_history = ((perceptron_history << 1) | outcome) | perceptron_history_mask;}
+
+                // Train predictor #2: Local
+        uint32_t local_pht_index = pc & ((1 << pcIndexBits) - 1); // mask off pcIndexyBits of pc
+        uint32_t local_bht_index = local_pht[local_pht_index];
+        if (outcome == TAKEN) {
+          if (local_bht[local_bht_index] < ST) {
+            local_bht[local_bht_index]++;
+          }
+          } else {
+            if (local_bht[local_bht_index] > SN) {
+              local_bht[local_bht_index]--;
+          }
+        }
+        local_pht[local_pht_index] = ((local_pht[local_pht_index] << 1) | outcome) & local_mask;
+
+        // decider for which branch decider to use
+        if (gsharePrediction != localPrediction){
+          if(gsharePrediction == outcome && branchDecider > SG){
+            branchDecider --;
+          }
+          else if(localPrediction == outcome && branchDecider < SL){
+            branchDecider ++;
+          }
+        }
       break;
     default:
       break;
